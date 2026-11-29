@@ -13,6 +13,7 @@ export interface DailyCredits {
 //사용자 회원가입 요청 스키마
 export interface SignupRequest {
     name: string;
+    age: number;
     phone_number: string;
     password: string;
 }
@@ -27,6 +28,7 @@ export interface LoginRequest {
 export interface UserInfo {
     user_id: number;
     name: string;
+    age: number | null;
     phone_number: string;
     role: 'personal' | 'leader' | 'member';
 }
@@ -73,4 +75,10 @@ export async function changeUserPassword(currentPassword: string, newPassword: s
         current_password: currentPassword,
         new_password: newPassword,
     });
+}
+
+//전화번호 중복 확인 API HTTP Handler (회원가입 「중복 확인」)
+export async function checkPhoneAvailability(phoneNumber: string): Promise<{ phone_number: string; available: boolean }> {
+    const response = await api.get('/api/v1/user/phone-availability', { params: { phone_number: phoneNumber } });
+    return response.data;
 }

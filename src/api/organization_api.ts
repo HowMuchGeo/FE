@@ -23,6 +23,7 @@ export interface OrganizationOverview {
 export interface OrganizationMember {
     user_id: number;
     name: string;
+    age: number | null;
     phone_number: string;
     status: 'pending' | 'active';
     applied_at: string;

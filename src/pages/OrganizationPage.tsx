@@ -239,6 +239,7 @@ function MemberTable({ members, actions }: {
             <thead>
                 <tr className="border-b border-slate-200 text-caption text-slate-500">
                     <th className="py-3 font-normal">이름</th>
+                    <th className="py-3 font-normal">나이</th>
                     <th className="py-3 font-normal">휴대폰 번호</th>
                     <th className="py-3 font-normal">신청일</th>
                     <th className="py-3 text-right font-normal">관리</th>
@@ -248,6 +249,7 @@ function MemberTable({ members, actions }: {
                 {members.map((member) => (
                     <tr key={member.user_id} className="border-b border-slate-100 last:border-b-0">
                         <td className="py-4 text-label text-slate-900">{member.name}</td>
+                        <td className="py-4 text-body-md text-slate-600">{member.age ? `${member.age}세` : '-'}</td>
                         <td className="py-4 font-roboto-mono text-body-md text-slate-700">{formatPhoneNumber(member.phone_number)}</td>
                         <td className="py-4 text-body-md text-slate-600">{formatDate(member.applied_at)}</td>
                         <td className="py-4">

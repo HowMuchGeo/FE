@@ -1,111 +1,151 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { isAxiosError } from 'axios';
-import { userSignup, type SignupRequest } from '../api/user_api';
-import type { PaymentRequest } from '../api/payment_api';
+import { checkPhoneAvailability, userSignup, type SignupRequest } from '../api/user_api';
 import { formatPhoneNumber, isValidPhoneNumber, toPhoneDigits } from '../utils/phone';
 import { isValidPassword, PASSWORD_RULE_TEXT } from '../utils/password';
+import { useToast } from '../components/Toast';
 
-export type AccountType = 'personal' | 'leader';
-export type PlanCode = 'Standard' | 'Pro' | 'Premium';
+//약관 (기능명세 : 개인정보 수집 · 계산 결과 효력 없음)
+export const TERMS = [
+    {
+        key: 'privacy',
+        title: '[필수] 개인정보 수집 · 이용 동의',
+        body: '얼마GEO는 회원 가입과 서비스 제공을 위해 이름, 나이, 휴대폰 번호를 수집합니다. 수집한 정보는 회원 탈퇴 시까지 보관하며, 법령에 따라 보관이 필요한 경우 해당 기간 동안 보관합니다.',
+    },
+    {
+        key: 'disclaimer',
+        title: '[필수] 계산 결과 효력 없음 확인',
+        body: '이 서비스에서 계산한 분담금 · 사업성 결과는 공개 자료와 통계 모형으로 추정한 참고용 값이며, 실제 관리처분계획 · 감정평가 결과와 다를 수 있고 어떠한 법적 효력도 없습니다.',
+    },
+] as const;
 
+export type TermKey = (typeof TERMS)[number]['key'];
+
+//전화번호 중복 확인 상태
+export type PhoneCheck = 'idle' | 'checking' | 'available' | 'taken';
 
 export const useSignupPage = () => {
+    const toast = useToast();
 
-    const [isVerified, setIsVerified] = useState<boolean>(false);
-    const [name, setName] = useState<string>('');
-    const [phoneNumber, setPhoneNumberState] = useState<string>('');
-    const [password, setPassword] = useState<string>('');
-    const [passwordCheck, setPasswordCheck] = useState<string>('');
-    const [accountType, setAccountType] = useState<AccountType>('personal');
-    const [planCode, setPlanCode] = useState<PlanCode>('Standard');
-    const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
-    const [phoneConflict, setPhoneConflict] = useState<boolean>(false);
+    const [agreements, setAgreements] = useState<Record<TermKey, boolean>>({ privacy: false, disclaimer: false });
+    const [name, setName] = useState('');
+    const [age, setAge] = useState('');
+    const [phoneNumber, setPhoneNumberState] = useState('');
+    const [phoneCheck, setPhoneCheck] = useState<PhoneCheck>('idle');
+    const [password, setPassword] = useState('');
+    const [passwordCheck, setPasswordCheck] = useState('');
+    const [isVerified, setIsVerified] = useState(false);
+    const [isSubmitting, setIsSubmitting] = useState(false);
+    const [completed, setCompleted] = useState(false);
 
-    //입력값마다 오류 메시지 (빈 값일 때는 아직 표시하지 않는다)
-    const errors = {
-        phoneNumber: phoneConflict
-            ? '이미 가입된 휴대폰 번호입니다.'
-            : phoneNumber !== '' && !isValidPhoneNumber(phoneNumber) ? '올바른 휴대폰 번호를 입력해 주세요.' : null,
-        password: password !== '' && !isValidPassword(password) ? PASSWORD_RULE_TEXT : null,
-        passwordCheck: passwordCheck !== '' && passwordCheck !== password ? '비밀번호가 일치하지 않습니다.' : null,
+    const allAgreed = TERMS.every((term) => agreements[term.key]);
+    const toggleAgreement = (key: TermKey) => setAgreements((prev) => ({ ...prev, [key]: !prev[key] }));
+    const toggleAll = () => {
+        const next = !allAgreed;
+        setAgreements({ privacy: next, disclaimer: next });
     };
 
-    const isFormValid =
-        isVerified &&
-        name.trim() !== '' &&
-        isValidPhoneNumber(phoneNumber) &&
-        !phoneConflict &&
-        isValidPassword(password) &&
-        passwordCheck === password &&
-        !isSubmitting;
-
-    const navigate = useNavigate();
-
-    //입력 중 자동으로 010-1234-5678 형태로 맞춘다
+    //번호를 고치면 중복 확인을 다시 해야 한다
     const setPhoneNumber = (value: string) => {
-        setPhoneConflict(false);
         setPhoneNumberState(formatPhoneNumber(value));
+        setPhoneCheck('idle');
     };
 
-    //ReCaptcha Handler (만료되면 다시 비활성화)
-    const handleCaptchaChange = (token: string | null) => {
-        setIsVerified(Boolean(token));
+    const networkOrServerError = (err: unknown) => {
+        if (isAxiosError(err) && !err.response) toast('인터넷 연결을 확인해주세요', 'error');
+        else toast('잠시 후 다시 시도해주세요.', 'error');
     };
 
+    //「중복 확인」
+    const checkPhone = async () => {
+        if (!isValidPhoneNumber(phoneNumber)) {
+            toast('잘못된 전화번호입니다.', 'error');
+            return;
+        }
+        setPhoneCheck('checking');
+        try {
+            const result = await checkPhoneAvailability(toPhoneDigits(phoneNumber));
+            setPhoneCheck(result.available ? 'available' : 'taken');
+            if (result.available) toast('사용할 수 있는 전화번호입니다.', 'success');
+            else toast('이미 가입된 계정입니다.', 'error');
+        } catch (err) {
+            setPhoneCheck('idle');
+            if (isAxiosError(err) && err.response?.status === 422) toast('잘못된 전화번호입니다.', 'error');
+            else networkOrServerError(err);
+        }
+    };
+
+    const handleCaptchaChange = (token: string | null) => setIsVerified(Boolean(token));
+
+    //「회원 가입」 : 기능명세 예외 케이스 순서대로 토스트
     const signupButtonAction = async (e: React.FormEvent<HTMLButtonElement>) => {
         e.preventDefault();
-        if (!isFormValid) return;
+        const ageNumber = Number(age);
 
-        const userData: SignupRequest = {
+        if (!allAgreed || !name.trim() || !age || !phoneNumber || !password || !passwordCheck || phoneCheck !== 'available' || !isVerified) {
+            if (phoneNumber && !isValidPhoneNumber(phoneNumber)) toast('잘못된 전화번호입니다.', 'error');
+            else if (phoneCheck === 'taken') toast('이미 가입된 계정입니다.', 'error');
+            else toast('회원가입 절차를 모두 진행해 주세요', 'error');
+            return;
+        }
+        if (!Number.isInteger(ageNumber) || ageNumber < 1 || ageNumber > 120) {
+            toast('나이를 다시 확인해 주세요.', 'error');
+            return;
+        }
+        if (!isValidPassword(password)) {
+            toast(PASSWORD_RULE_TEXT, 'error');
+            return;
+        }
+        if (password !== passwordCheck) {
+            toast('비밀번호가 일치하지 않습니다', 'error');
+            return;
+        }
+
+        const body: SignupRequest = {
             name: name.trim(),
+            age: ageNumber,
             phone_number: toPhoneDigits(phoneNumber),
-            password: password,
+            password,
         };
 
         setIsSubmitting(true);
         try {
-            await userSignup(userData);
-
-            alert("회원가입에 성공했습니다. 다시 로그인해주세요.");
-            if (accountType === 'leader') {
-                const paymentParam: PaymentRequest = {
-                    item_name: `조합 플랜 ${planCode}`,
-                    quantity: 1,
-                    price: 0,
-                    tax_free_amount: 0,
-                    plan_code: planCode,
-                };
-                navigate('/login', { state: { afterLoginPath: '/payment', paymentParam } });
-            } else {
-                navigate('/login');
-            }
-        } catch (err: unknown) {
+            await userSignup(body);
+            setCompleted(true);
+        } catch (err) {
             if (isAxiosError(err) && err.response?.status === 409) {
-                setPhoneConflict(true);
-                return;
+                setPhoneCheck('taken');
+                toast('이미 가입된 계정입니다.', 'error');
+            } else if (isAxiosError(err) && err.response?.status === 422) {
+                toast('입력한 정보를 다시 확인해 주세요.', 'error');
+            } else {
+                networkOrServerError(err);
             }
-            alert("회원가입 과정에서 오류가 발생했습니다. 다시 시도해주세요.");
         } finally {
             setIsSubmitting(false);
         }
     };
 
     return {
-        handleCaptchaChange,
+        agreements,
+        allAgreed,
+        toggleAgreement,
+        toggleAll,
         name,
         setName,
+        age,
+        setAge,
         phoneNumber,
         setPhoneNumber,
+        phoneCheck,
+        checkPhone,
+        password,
         setPassword,
+        passwordCheck,
         setPasswordCheck,
-        accountType,
-        setAccountType,
-        planCode,
-        setPlanCode,
+        handleCaptchaChange,
         signupButtonAction,
-        isFormValid,
         isSubmitting,
-        errors,
+        completed,
     };
 };
