@@ -13,7 +13,7 @@ export default function ProtectedRoute({ children }: { children: ReactNode }) {
 
         userInfo()
             .then((user) => {
-                if (!cancelled) setStatus(user?.user_name ? 'authenticated' : 'guest');
+                if (!cancelled) setStatus(user?.user_id ? 'authenticated' : 'guest');
             })
             .catch(() => {
                 if (!cancelled) setStatus('guest');

@@ -12,7 +12,7 @@ export default function LoginPage() {
     const {
         loginButtonAction,
         handleCaptchaChange,
-        setUserName,
+        setPhoneNumber,
         setPassword,
         isFormValid,
         loginAttempted,
@@ -49,7 +49,7 @@ export default function LoginPage() {
                                 type="tel"
                                 autoComplete="username"
                                 placeholder="010-0000-0000"
-                                onChange={(e) => setUserName(e.target.value)}
+                                onChange={(e) => setPhoneNumber(e.target.value)}
                                 className="min-w-0 flex-1 bg-transparent text-body-lg text-slate-700 outline-none placeholder:text-slate-500"
                             />
                         </div>

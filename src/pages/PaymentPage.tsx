@@ -36,7 +36,7 @@ export default function PaymentPage() {
     const checkLoginStatus = useCallback(async () => {
         try {
             const response = await userInfo();
-            if (response && response.user_name && response.email) {
+            if (response && response.user_id) {
                 console.log("[ 계정 로그인 되어있음 ]")
             } else {
                 alert("계정 정보에 오류가 생겼습니다. 다시 로그인해주세요.");

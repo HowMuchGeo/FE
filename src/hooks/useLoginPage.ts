@@ -6,17 +6,17 @@ interface LoginNavigationState {
     afterLoginPath?: string;
     paymentParam?: PaymentRequest;
 }
-import { userLogin, LoginRequest } from '../api/user_api';
+import { userLogin, type LoginRequest } from '../api/user_api';
+import { isValidPhoneNumber, toPhoneDigits } from '../utils/phone';
 
 export const useLoginPage = () => {
     const [isVerified, setIsVerified] = useState<boolean>(false);
-    const [userName, setUserName] = useState<string>('');
+    const [phoneNumber, setPhoneNumber] = useState<string>('');
     const [password, setPassword] = useState<string>('');
     const [loginAttempted, setLoginAttempted] = useState<boolean>(false);
 
-    const phoneDigits = userName.replace(/\D/g, '');
-    //휴대폰 번호 형식(01로 시작하는 10~11자리)일 때만 로그인 버튼 활성화
-    const isFormValid = isVerified && /^01\d{8,9}$/.test(phoneDigits) && password.trim() !== '';
+    //휴대폰 번호 형식일 때만 로그인 버튼 활성화
+    const isFormValid = isVerified && isValidPhoneNumber(phoneNumber) && password.trim() !== '';
 
     const navigate = useNavigate();
     const { state } = useLocation();
@@ -33,12 +33,12 @@ export const useLoginPage = () => {
 
             e.preventDefault();
 
-            const userData = {
-                user_name: phoneDigits,
+            const userData: LoginRequest = {
+                phone_number: toPhoneDigits(phoneNumber),
                 password: password
             }
 
-            const response = await userLogin(userData as LoginRequest);
+            await userLogin(userData);
 
             alert("로그인에 성공했습니다.");
             const navigationState = state as LoginNavigationState | null;
@@ -58,7 +58,7 @@ export const useLoginPage = () => {
     return {
         loginButtonAction,
         handleCaptchaChange,
-        setUserName,
+        setPhoneNumber,
         setPassword,
         isFormValid,
         loginAttempted
