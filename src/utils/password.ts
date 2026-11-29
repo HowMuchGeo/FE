@@ -1,6 +1,7 @@
-//백엔드 비밀번호 규칙과 동일 : 5자 이상 + 특수문자 1개 이상
-const PASSWORD_SPECIAL_CHAR_PATTERN = /[!@#$%^&*(),.?":{}|<>_]/;
+//백엔드 비밀번호 규칙과 동일 (기능명세) : 8자 이상 + 영어 · 숫자 · 특수문자 모두 포함
+const SPECIAL = /[!@#$%^&*(),.?":{}|<>_\-+=~`'[\]\\/;]/;
 
-export const PASSWORD_RULE_TEXT = '5자 이상, 특수문자를 1개 이상 포함해 주세요.';
+export const PASSWORD_RULE_TEXT = '8자 이상, 영어, 숫자, 특수문자 3개 조합 필수';
 
-export const isValidPassword = (value: string) => value.length >= 5 && PASSWORD_SPECIAL_CHAR_PATTERN.test(value);
+export const isValidPassword = (value: string) =>
+    value.length >= 8 && /[A-Za-z]/.test(value) && /\d/.test(value) && SPECIAL.test(value);

@@ -1,91 +1,67 @@
 /// <reference types="vite/client" />
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import ReCAPTCHA from 'react-google-recaptcha';
-import { Link } from 'react-router-dom';
-import { useSignupPage, type AccountType, type PlanCode } from '../hooks/useSignupPage';
+import { Link, useNavigate } from 'react-router-dom';
+import { TERMS, useSignupPage } from '../hooks/useSignupPage';
+import Modal from '../components/Modal';
+import { isValidPassword, PASSWORD_RULE_TEXT } from '../utils/password';
 
-const ACCOUNT_TYPES: { value: AccountType; label: string }[] = [
-    { value: 'personal', label: '개인' },
-    { value: 'leader', label: '조합장' },
-];
+const inputBox = (hasError: boolean) => `flex h-14 items-center gap-2 rounded-lg border bg-white px-4 ${
+    hasError ? 'border-error' : 'border-slate-300 focus-within:border-brand-700 focus-within:ring-1 focus-within:ring-brand-700'
+}`;
+const inputClass = 'min-w-0 flex-1 bg-transparent text-body-lg text-slate-700 outline-none placeholder:text-slate-500';
 
-const PLANS: { code: PlanCode; detail: string }[] = [
-    { code: 'Standard', detail: '최대 100명 · 1개월 · ₩10,000' },
-    { code: 'Pro', detail: '최대 1,000명 · 6개월 · ₩50,000' },
-    { code: 'Premium', detail: '최대 2,000명 · 12개월 · ₩100,000' },
-];
-
-//입력창 테두리 : 오류 시 빨간색
-const inputBorderClass = (hasError: boolean) => hasError
-    ? 'border-error'
-    : 'border-slate-300 focus-within:border-brand-700 focus-within:ring-1 focus-within:ring-brand-700';
-
-interface FieldProps {
+//라벨 + 입력칸 + 안내
+function Field({ id, label, hint, error, success, children }: {
     id: string;
     label: string;
-    error?: string | null;
     hint?: string;
-    children: React.ReactNode;
-}
-
-//라벨 + 입력창 + 오류/안내 문구
-function Field({ id, label, error, hint, children }: FieldProps) {
+    error?: string | null;
+    success?: string | null;
+    children: ReactNode;
+}) {
     return (
         <div className="flex flex-col gap-2">
             <label htmlFor={id} className="text-label text-slate-800">{label}</label>
-            <div className={`flex h-14 items-center gap-2 rounded-lg border bg-white px-4 ${inputBorderClass(Boolean(error))}`}>
-                {children}
-            </div>
-            {error ? (
-                <p id={`${id}-message`} className="text-caption text-error">{error}</p>
-            ) : hint ? (
-                <p id={`${id}-message`} className="text-caption text-slate-500">{hint}</p>
-            ) : null}
+            {children}
+            {error ? <p className="text-caption text-error">{error}</p>
+                : success ? <p className="text-caption text-brand-700">{success}</p>
+                    : hint ? <p className="text-caption text-slate-500">{hint}</p> : null}
         </div>
     );
 }
 
-//비밀번호 보기/숨기기 버튼
+//동의 체크박스 (로그인 페이지 「로그인 상태 유지」 와 같은 모양)
+function Check({ checked, onChange, children, strong }: { checked: boolean; onChange: () => void; children: ReactNode; strong?: boolean }) {
+    return (
+        <label className={`flex cursor-pointer items-center gap-2 ${strong ? 'text-label text-slate-900' : 'text-body-md text-slate-700'}`}>
+            <input type="checkbox" checked={checked} onChange={onChange} className="peer sr-only" />
+            <span className="size-5 shrink-0 rounded border border-slate-700 bg-white peer-checked:hidden" />
+            <img src="/icons/login/checkbox-checked.svg" alt="" className="hidden size-5 shrink-0 peer-checked:block" />
+            {children}
+        </label>
+    );
+}
+
 function PasswordToggle({ visible, onToggle }: { visible: boolean; onToggle: () => void }) {
     return (
-        <button
-            type="button"
-            aria-label={visible ? '비밀번호 숨기기' : '비밀번호 보기'}
-            onClick={onToggle}
-            className="cursor-pointer"
-        >
+        <button type="button" aria-label={visible ? '비밀번호 숨기기' : '비밀번호 보기'} onClick={onToggle} className="cursor-pointer">
             <img src={visible ? '/icons/login/eye-closed.svg' : '/icons/login/eye-open.svg'} alt="" />
         </button>
     );
 }
 
-const inputClass = 'min-w-0 flex-1 bg-transparent text-body-lg text-slate-700 outline-none placeholder:text-slate-500';
-
-//회원가입 페이지
+//회원가입 페이지 (개인 계정. 조합장은 가입 후 플랜을 결제하면 된다)
 export default function SignupPage() {
-
-    //SignupPage Hook 사용
-    const {
-        handleCaptchaChange,
-        name,
-        setName,
-        phoneNumber,
-        setPhoneNumber,
-        setPassword,
-        setPasswordCheck,
-        accountType,
-        setAccountType,
-        planCode,
-        setPlanCode,
-        signupButtonAction,
-        isFormValid,
-        isSubmitting,
-        errors,
-    } = useSignupPage();
-
+    const navigate = useNavigate();
+    const s = useSignupPage();
+    const [openTerm, setOpenTerm] = useState<string | null>(null);
     const [showPassword, setShowPassword] = useState(false);
     const [showPasswordCheck, setShowPasswordCheck] = useState(false);
+
+    const passwordError = s.password && !isValidPassword(s.password) ? PASSWORD_RULE_TEXT : null;
+    const passwordCheckError = s.passwordCheck && s.passwordCheck !== s.password ? '비밀번호가 일치하지 않습니다' : null;
 
     return (
         <div className="flex min-h-screen flex-col items-center justify-center bg-slate-50 p-10">
@@ -98,137 +74,134 @@ export default function SignupPage() {
             <main className="flex w-[480px] flex-col gap-6 rounded-2xl border border-slate-200 bg-white p-10 shadow-card-md">
                 <div className="flex flex-col gap-2">
                     <h1 className="text-h2 text-slate-900">회원가입</h1>
-                    <p className="text-body-md text-slate-600">휴대폰 번호로 간편하게 가입하세요.</p>
+                    <p className="text-body-md text-slate-600">휴대폰 번호로 개인 계정을 만듭니다.</p>
                 </div>
 
                 <form className="flex flex-col gap-6" noValidate>
-                    <fieldset className="flex flex-col gap-2">
-                        <legend className="pb-2 text-label text-slate-800">계정 유형</legend>
-                        <div className="grid grid-cols-2 gap-2">
-                            {ACCOUNT_TYPES.map(({ value, label }) => {
-                                const isSelected = accountType === value;
-                                return (
+                    {/* 약관 동의 */}
+                    <fieldset className="flex flex-col gap-3 rounded-lg border border-slate-200 p-4">
+                        <legend className="sr-only">약관 동의</legend>
+                        <Check checked={s.allAgreed} onChange={s.toggleAll} strong>약관 전체 동의</Check>
+                        <div className="h-px bg-slate-200" />
+                        {TERMS.map((term) => (
+                            <div key={term.key} className="flex flex-col gap-2">
+                                <div className="flex items-center justify-between gap-2">
+                                    <Check checked={s.agreements[term.key]} onChange={() => s.toggleAgreement(term.key)}>{term.title}</Check>
                                     <button
-                                        key={value}
                                         type="button"
-                                        aria-pressed={isSelected}
-                                        onClick={() => setAccountType(value)}
-                                        className={`h-12 cursor-pointer rounded-lg border text-label transition-colors ${
-                                            isSelected
-                                                ? 'border-brand-700 bg-sky-50 text-brand-700'
-                                                : 'border-slate-300 bg-white text-slate-600 hover:bg-sky-50'
-                                        }`}
+                                        onClick={() => setOpenTerm(openTerm === term.key ? null : term.key)}
+                                        aria-expanded={openTerm === term.key}
+                                        className="shrink-0 cursor-pointer text-caption-bold text-brand-700"
                                     >
-                                        {label}
+                                        {openTerm === term.key ? '닫기' : '보기'}
                                     </button>
-                                );
-                            })}
-                        </div>
+                                </div>
+                                {openTerm === term.key && (
+                                    <p className="rounded-lg bg-slate-50 px-3 py-2 text-caption text-slate-600">{term.body}</p>
+                                )}
+                            </div>
+                        ))}
                     </fieldset>
 
-                    <Field id="signup-name" label="이름">
-                        <input
-                            id="signup-name"
-                            type="text"
-                            autoComplete="name"
-                            maxLength={50}
-                            placeholder="이름을 입력하세요"
-                            value={name}
-                            onChange={(e) => setName(e.target.value)}
-                            className={inputClass}
-                        />
-                    </Field>
-
-                    <Field id="signup-phone" label="전화번호" error={errors.phoneNumber}>
-                        <input
-                            id="signup-phone"
-                            type="tel"
-                            inputMode="numeric"
-                            autoComplete="tel"
-                            placeholder="010-0000-0000"
-                            value={phoneNumber}
-                            onChange={(e) => setPhoneNumber(e.target.value)}
-                            aria-invalid={Boolean(errors.phoneNumber)}
-                            aria-describedby="signup-phone-message"
-                            className={inputClass}
-                        />
-                    </Field>
-
-                    <Field
-                        id="signup-password"
-                        label="비밀번호"
-                        error={errors.password}
-                        hint="5자 이상, 특수문자를 1개 이상 포함해 주세요."
-                    >
-                        <input
-                            id="signup-password"
-                            type={showPassword ? 'text' : 'password'}
-                            autoComplete="new-password"
-                            placeholder="비밀번호를 입력하세요"
-                            onChange={(e) => setPassword(e.target.value)}
-                            aria-invalid={Boolean(errors.password)}
-                            aria-describedby="signup-password-message"
-                            className={inputClass}
-                        />
-                        <PasswordToggle visible={showPassword} onToggle={() => setShowPassword((prev) => !prev)} />
-                    </Field>
-
-                    <Field id="signup-password-check" label="비밀번호 확인" error={errors.passwordCheck}>
-                        <input
-                            id="signup-password-check"
-                            type={showPasswordCheck ? 'text' : 'password'}
-                            autoComplete="new-password"
-                            placeholder="비밀번호를 한 번 더 입력하세요"
-                            onChange={(e) => setPasswordCheck(e.target.value)}
-                            aria-invalid={Boolean(errors.passwordCheck)}
-                            aria-describedby="signup-password-check-message"
-                            className={inputClass}
-                        />
-                        <PasswordToggle visible={showPasswordCheck} onToggle={() => setShowPasswordCheck((prev) => !prev)} />
-                    </Field>
-
-                    {accountType === 'leader' && (
-                        <fieldset className="flex flex-col gap-2">
-                            <legend className="pb-2 text-label text-slate-800">조합 플랜</legend>
-                            <div className="flex flex-col gap-2">
-                                {PLANS.map((plan) => {
-                                    const isSelected = planCode === plan.code;
-                                    return (
-                                        <button
-                                            key={plan.code}
-                                            type="button"
-                                            aria-pressed={isSelected}
-                                            onClick={() => setPlanCode(plan.code)}
-                                            className={`flex h-14 cursor-pointer items-center justify-between rounded-lg border px-4 text-left transition-colors ${
-                                                isSelected
-                                                    ? 'border-brand-700 bg-sky-50'
-                                                    : 'border-slate-300 bg-white hover:bg-sky-50'
-                                            }`}
-                                        >
-                                            <span className={`text-label ${isSelected ? 'text-brand-700' : 'text-slate-800'}`}>{plan.code}</span>
-                                            <span className={`text-caption ${isSelected ? 'text-brand-700' : 'text-slate-600'}`}>{plan.detail}</span>
-                                        </button>
-                                    );
-                                })}
+                    {/* 개인정보 */}
+                    <div className="grid grid-cols-[1fr_120px] gap-3">
+                        <Field id="signup-name" label="이름">
+                            <div className={inputBox(false)}>
+                                <input id="signup-name" type="text" autoComplete="name" maxLength={50} placeholder="이름" value={s.name} onChange={(e) => s.setName(e.target.value)} className={inputClass} />
                             </div>
-                            <p className="text-caption text-slate-500">가입 후 로그인하면 선택한 플랜 결제 화면으로 이동합니다.</p>
-                        </fieldset>
-                    )}
+                        </Field>
+                        <Field id="signup-age" label="나이">
+                            <div className={inputBox(false)}>
+                                <input
+                                    id="signup-age"
+                                    type="number"
+                                    inputMode="numeric"
+                                    min={1}
+                                    max={120}
+                                    placeholder="나이"
+                                    value={s.age}
+                                    onChange={(e) => s.setAge(e.target.value.replace(/\D/g, '').slice(0, 3))}
+                                    className={inputClass}
+                                />
+                                <span className="text-body-md text-slate-500">세</span>
+                            </div>
+                        </Field>
+                    </div>
+
+                    {/* 전화번호 + 중복 확인 */}
+                    <Field
+                        id="signup-phone"
+                        label="전화번호"
+                        hint="회원가입 아이디로 사용됩니다."
+                        error={s.phoneCheck === 'taken' ? '이미 가입된 계정입니다.' : null}
+                        success={s.phoneCheck === 'available' ? '사용할 수 있는 전화번호입니다.' : null}
+                    >
+                        <div className="flex gap-2">
+                            <div className={`${inputBox(s.phoneCheck === 'taken')} flex-1`}>
+                                <input
+                                    id="signup-phone"
+                                    type="tel"
+                                    inputMode="numeric"
+                                    autoComplete="tel"
+                                    placeholder="010-0000-0000"
+                                    value={s.phoneNumber}
+                                    onChange={(e) => s.setPhoneNumber(e.target.value)}
+                                    className={inputClass}
+                                />
+                                {s.phoneCheck === 'available' && <span className="text-label text-brand-700" aria-label="중복 확인 완료">✓</span>}
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => void s.checkPhone()}
+                                disabled={s.phoneCheck === 'checking' || s.phoneCheck === 'available'}
+                                className="h-14 w-[96px] shrink-0 cursor-pointer rounded-lg border border-slate-300 bg-white text-label text-brand-700 transition-colors hover:bg-sky-50 disabled:cursor-default disabled:text-slate-400"
+                            >
+                                {s.phoneCheck === 'checking' ? '확인 중' : s.phoneCheck === 'available' ? '확인 완료' : '중복 확인'}
+                            </button>
+                        </div>
+                    </Field>
+
+                    {/* 비밀번호 */}
+                    <Field id="signup-password" label="비밀번호" hint={PASSWORD_RULE_TEXT} error={passwordError}>
+                        <div className={inputBox(Boolean(passwordError))}>
+                            <input
+                                id="signup-password"
+                                type={showPassword ? 'text' : 'password'}
+                                autoComplete="new-password"
+                                placeholder="비밀번호를 입력하세요"
+                                value={s.password}
+                                onChange={(e) => s.setPassword(e.target.value)}
+                                className={inputClass}
+                            />
+                            <PasswordToggle visible={showPassword} onToggle={() => setShowPassword((prev) => !prev)} />
+                        </div>
+                    </Field>
+                    <Field id="signup-password-check" label="비밀번호 다시 입력" error={passwordCheckError}>
+                        <div className={inputBox(Boolean(passwordCheckError))}>
+                            <input
+                                id="signup-password-check"
+                                type={showPasswordCheck ? 'text' : 'password'}
+                                autoComplete="new-password"
+                                placeholder="비밀번호를 한 번 더 입력하세요"
+                                value={s.passwordCheck}
+                                onChange={(e) => s.setPasswordCheck(e.target.value)}
+                                className={inputClass}
+                            />
+                            <PasswordToggle visible={showPasswordCheck} onToggle={() => setShowPasswordCheck((prev) => !prev)} />
+                        </div>
+                    </Field>
 
                     <div className="flex justify-center">
-                        <ReCAPTCHA
-                            sitekey={import.meta.env.VITE_GOOGLE_RECAPTCHA_API}
-                            onChange={handleCaptchaChange}
-                        />
+                        <ReCAPTCHA sitekey={import.meta.env.VITE_GOOGLE_RECAPTCHA_API} onChange={s.handleCaptchaChange} />
                     </div>
 
                     <button
                         type="submit"
-                        disabled={!isFormValid}
-                        onClick={signupButtonAction}
+                        disabled={s.isSubmitting}
+                        onClick={s.signupButtonAction}
                         className="h-14 w-full cursor-pointer rounded-lg bg-brand-700 text-label text-white transition-colors enabled:hover:bg-brand-800 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400"
                     >
-                        {isSubmitting ? '가입 중...' : '회원가입'}
+                        {s.isSubmitting ? '가입 중...' : '회원 가입'}
                     </button>
                 </form>
 
@@ -249,6 +222,24 @@ export default function SignupPage() {
             <footer className="pt-8">
                 <p className="font-roboto-mono text-caption text-slate-400">© HowMuchGEO. All rights reserved.</p>
             </footer>
+
+            {s.completed && (
+                <Modal
+                    title="회원 가입이 완료되었습니다."
+                    actions={
+                        <button
+                            type="button"
+                            autoFocus
+                            onClick={() => navigate('/login', { replace: true })}
+                            className="h-12 flex-1 cursor-pointer rounded-lg bg-brand-700 text-label text-white transition-colors hover:bg-brand-800"
+                        >
+                            로그인 하러 가기
+                        </button>
+                    }
+                >
+                    가입한 전화번호와 비밀번호로 로그인해 주세요.
+                </Modal>
+            )}
         </div>
     );
 }
