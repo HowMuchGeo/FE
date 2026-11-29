@@ -4,7 +4,6 @@ import LoginPage from './pages/LoginPage';
 import SignupPage from './pages/SignupPage';
 import PaymentPage from './pages/PaymentPage';
 import OrganizationPage from './pages/OrganizationPage';
-import CreditPurchasePage from './pages/CreditPurchasePage';
 import HomePage from './pages/HomePage';
 import FolderPage from './pages/FolderPage';
 import SettingsPage from './pages/SettingsPage';
@@ -23,8 +22,9 @@ function App() {
         <Route path="/signup" element={<SignupPage />} />
         {/* 예전 주소 호환: 결제 완료 후 이동, 즐겨찾기 ... */}
         <Route path="/main" element={<Navigate to="/home" replace />} />
-        <Route path="/payment" element={<PaymentPage />} />
-        <Route path="/credits/payment" element={<CreditPurchasePage />} />
+        <Route path="/payment" element={protect(<PaymentPage />)} />
+        {/* 크레딧 결제 결과는 카카오페이가 이 주소로 돌려보낸다 */}
+        <Route path="/credits/payment" element={protect(<PaymentPage initialTab="credit" />)} />
         <Route path="/home" element={protect(<HomePage />)} />
         {/* 예전 분석 화면 주소 : 분담금 계산은 홈의 계산 모달로 옮겼다 */}
         <Route path="/analysis" element={<Navigate to="/home" replace />} />

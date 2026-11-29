@@ -34,9 +34,13 @@ async function readyPayment(productCode: string): Promise<PaymentReadyResponse> 
     return response.data;
 }
 
-//크레딧 5회권 결제 요청 API HTTP Handler
-export async function postCreditPurchase(): Promise<PaymentReadyResponse> {
-    return readyPayment('CREDIT_5');
+//크레딧 상품 : 5 ~ 30회 (5회 단위, 1회 ₩100). 서버 payment_service.CREDIT_PRODUCTS 와 같은 값
+export const CREDIT_AMOUNTS = [5, 10, 15, 20, 25, 30] as const;
+export const CREDIT_UNIT_PRICE = 100;
+
+//크레딧 결제 요청 API HTTP Handler
+export async function postCreditPurchase(amount: number = 5): Promise<PaymentReadyResponse> {
+    return readyPayment(`CREDIT_${amount}`);
 }
 
 //조합 플랜 결제 요청 API HTTP Handler

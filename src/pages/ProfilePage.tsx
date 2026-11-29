@@ -102,7 +102,7 @@ export default function ProfilePage() {
                             label="사용 가능 크레딧"
                             value={unlimited ? '무제한' : credits ? `${credits.credits_remaining}회` : '-'}
                             sub={unlimited ? '조합 플랜 기간 동안 무제한으로 분석할 수 있습니다.' : credits ? `일일 기본 ${credits.daily_credit_limit}회 · ${formatDateTime(credits.resets_at)} 초기화` : undefined}
-                            action={!unlimited && <Link to="/credits/payment" className={`${buttonClass.secondary} h-10`}>크레딧 구매 · 5회 ₩500</Link>}
+                            action={!unlimited && <Link to="/payment?tab=credit" className={`${buttonClass.secondary} h-10`}>크레딧 구매</Link>}
                         />
                         <SummaryCard
                             label="소속 조합"
