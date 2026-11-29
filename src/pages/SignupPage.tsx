@@ -1,16 +1,77 @@
 /// <reference types="vite/client" />
 
+import { useState } from 'react';
 import ReCAPTCHA from 'react-google-recaptcha';
-import { useSignupPage } from '../hooks/useSignupPage';
 import { Link } from 'react-router-dom';
+import { useSignupPage, type AccountType, type PlanCode } from '../hooks/useSignupPage';
 
+const ACCOUNT_TYPES: { value: AccountType; label: string }[] = [
+    { value: 'personal', label: '개인' },
+    { value: 'leader', label: '조합장' },
+];
+
+const PLANS: { code: PlanCode; detail: string }[] = [
+    { code: 'Standard', detail: '최대 100명 · 1개월 · ₩10,000' },
+    { code: 'Pro', detail: '최대 1,000명 · 6개월 · ₩50,000' },
+    { code: 'Premium', detail: '최대 2,000명 · 12개월 · ₩100,000' },
+];
+
+//입력창 테두리 : 오류 시 빨간색
+const inputBorderClass = (hasError: boolean) => hasError
+    ? 'border-error'
+    : 'border-slate-300 focus-within:border-brand-700 focus-within:ring-1 focus-within:ring-brand-700';
+
+interface FieldProps {
+    id: string;
+    label: string;
+    error?: string | null;
+    hint?: string;
+    children: React.ReactNode;
+}
+
+//라벨 + 입력창 + 오류/안내 문구
+function Field({ id, label, error, hint, children }: FieldProps) {
+    return (
+        <div className="flex flex-col gap-2">
+            <label htmlFor={id} className="text-label text-slate-800">{label}</label>
+            <div className={`flex h-14 items-center gap-2 rounded-lg border bg-white px-4 ${inputBorderClass(Boolean(error))}`}>
+                {children}
+            </div>
+            {error ? (
+                <p id={`${id}-message`} className="text-caption text-error">{error}</p>
+            ) : hint ? (
+                <p id={`${id}-message`} className="text-caption text-slate-500">{hint}</p>
+            ) : null}
+        </div>
+    );
+}
+
+//비밀번호 보기/숨기기 버튼
+function PasswordToggle({ visible, onToggle }: { visible: boolean; onToggle: () => void }) {
+    return (
+        <button
+            type="button"
+            aria-label={visible ? '비밀번호 숨기기' : '비밀번호 보기'}
+            onClick={onToggle}
+            className="cursor-pointer"
+        >
+            <img src={visible ? '/icons/login/eye-closed.svg' : '/icons/login/eye-open.svg'} alt="" />
+        </button>
+    );
+}
+
+const inputClass = 'min-w-0 flex-1 bg-transparent text-body-lg text-slate-700 outline-none placeholder:text-slate-500';
+
+//회원가입 페이지
 export default function SignupPage() {
 
     //SignupPage Hook 사용
     const {
         handleCaptchaChange,
-        setEmail,
-        setUserName,
+        name,
+        setName,
+        phoneNumber,
+        setPhoneNumber,
         setPassword,
         setPasswordCheck,
         accountType,
@@ -19,166 +80,175 @@ export default function SignupPage() {
         setPlanCode,
         signupButtonAction,
         isFormValid,
-        isPasswordValid,
-        signupAttempted
+        isSubmitting,
+        errors,
     } = useSignupPage();
 
+    const [showPassword, setShowPassword] = useState(false);
+    const [showPasswordCheck, setShowPasswordCheck] = useState(false);
+
     return (
-        <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-gradient-to-br from-slate-50 via-white to-blue-50 px-4 py-10">
-            <div aria-hidden="true" className="pointer-events-none absolute -left-32 -top-32 h-80 w-80 rounded-full bg-blue-100/60 blur-3xl" />
-            <div aria-hidden="true" className="pointer-events-none absolute -bottom-40 -right-24 h-96 w-96 rounded-full bg-emerald-100/50 blur-3xl" />
+        <div className="flex min-h-screen flex-col items-center justify-center bg-slate-50 p-10">
+            <div className="flex flex-col items-center gap-2 pb-8">
+                <div className="size-14 bg-brand-800" />
+                <p className="text-h3 text-brand-800">얼마GEO</p>
+                <p className="text-body-md text-slate-600">재개발·재건축 사업 분석 서비스</p>
+            </div>
 
-            <main className="relative w-full max-w-3xl">
-                <section className="rounded-3xl border border-white/80 bg-white/90 p-6 shadow-xl shadow-slate-200/70 backdrop-blur sm:p-9">
-                    <Link to="/home" className="flex w-full items-center justify-center">
-                        <img
-                            src="/banner.png"
-                            alt="얼마 GEO 배너"
-                            className="h-32 w-auto object-contain sm:h-36"
-                        />
-                    </Link>
-                    <div className="mb-8 text-center">
-                        <h1 className="mt-4 text-2xl font-extrabold tracking-tight text-slate-900">회원가입</h1>
-                        <p className="mt-2 text-sm leading-6 text-slate-500">얼마 GEO와 함께 개발 분담금 조회를 시작해 보세요.</p>
-                    </div>
-
-                    <form className="mx-auto flex w-full max-w-2xl flex-col items-center">
-                        <fieldset className="mb-5 w-full max-w-sm">
-                            <legend className="mb-2 text-sm font-semibold text-slate-700">계정 유형</legend>
-                            <div className="grid grid-cols-2 gap-2 rounded-2xl bg-slate-100 p-1">
-                                <button type="button" onClick={() => setAccountType('personal')} aria-pressed={accountType === 'personal'} className={`rounded-xl border px-3 py-2.5 text-sm font-semibold transition-colors duration-200 ${accountType === 'personal' ? 'border-white bg-white text-blue-700 shadow-sm' : 'border-transparent text-slate-500 hover:text-slate-800'}`}>
-                                    개인
-                                </button>
-                                <button type="button" onClick={() => setAccountType('leader')} aria-pressed={accountType === 'leader'} className={`rounded-xl border px-3 py-2.5 text-sm font-semibold transition-colors duration-200 ${accountType === 'leader' ? 'border-white bg-white text-blue-700 shadow-sm' : 'border-transparent text-slate-500 hover:text-slate-800'}`}>
-                                    조합장
-                                </button>
-                            </div>
-                        </fieldset>
-                        <div className="w-full max-w-sm">
-                            <input
-                                type="email"
-                                placeholder="이메일"
-                                onChange={(e) => setEmail(e.target.value)}
-                                className="mb-4 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-100"
-                            />
-                            <input
-                                type="text"
-                                placeholder="아이디"
-                                onChange={(e) => setUserName(e.target.value)}
-                                className="mb-4 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-100"
-                            />
-                            <input
-                                type="password"
-                                placeholder="비밀번호"
-                                onChange={(e) => setPassword(e.target.value)}
-                                className={`mb-4 w-full rounded-xl border bg-slate-50/70 px-4 py-3.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:bg-white focus:ring-4 ${
-                                    !isPasswordValid && signupAttempted ? 'border-red-400 focus:border-red-400 focus:ring-red-100' : 'border-slate-200 focus:border-blue-500 focus:ring-blue-100'}`}
-                            />
-                            <input
-                                type="password"
-                                placeholder="비밀번호 확인"
-                                onChange={(e) => setPasswordCheck(e.target.value)}
-                                className={`w-full rounded-xl border bg-slate-50/70 px-4 py-3.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:bg-white focus:ring-4 ${
-                                    !isPasswordValid && signupAttempted ? 'border-red-400 focus:border-red-400 focus:ring-red-100' : 'border-slate-200 focus:border-blue-500 focus:ring-blue-100'}`}
-                            />
-                        </div>
-                        <div
-                            aria-hidden={accountType !== 'leader'}
-                            className={`grid w-full transition-[grid-template-rows,opacity,margin] duration-300 ease-in-out motion-reduce:transition-none ${
-                                accountType === 'leader'
-                                    ? 'mb-6 mt-5 grid-rows-[1fr] opacity-100'
-                                    : 'mb-0 mt-0 grid-rows-[0fr] opacity-0'
-                            }`}
-                        >
-                            <div className="min-h-0 overflow-hidden">
-                                <fieldset disabled={accountType !== 'leader'} className="w-full">
-                                    <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-                                        {[
-                                            { code: 'Standard', detail: '최대 100명 · 1개월 · ₩10,000' },
-                                            { code: 'Pro', detail: '최대 1000명 · 6개월 · ₩50,000' },
-                                            { code: 'Premium', detail: '최대 2000명 · 12개월 · ₩100,000' },
-                                        ].map((plan) => {
-                                            const isSelected = planCode === plan.code;
-                                            return (
-                                                <button
-                                                    key={plan.code}
-                                                    type="button"
-                                                    onClick={() => setPlanCode(plan.code as 'Standard' | 'Pro' | 'Premium')}
-                                                    aria-pressed={isSelected}
-                                                    className={`flex flex-col justify-between rounded-2xl border-2 p-4 text-left transition-all duration-200 ${
-                                                        isSelected
-                                                            ? 'border-blue-600 bg-blue-50/60 shadow-md ring-2 ring-blue-600/15'
-                                                            : 'border-slate-200 bg-white hover:border-blue-200 hover:shadow-sm'
-                                                    }`}
-                                                >
-                                                    <div className="flex items-center justify-between">
-                                                        <span className={`text-sm font-bold ${isSelected ? 'text-blue-700' : 'text-slate-900'}`}>
-                                                            {plan.code}
-                                                        </span>
-                                                        <div
-                                                            className={`flex h-5 w-5 items-center justify-center rounded-full border ${
-                                                                isSelected ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-300 bg-white'
-                                                            }`}
-                                                        >
-                                                            {isSelected && (
-                                                                <svg className="h-3 w-3 stroke-current" fill="none" viewBox="0 0 24 24" strokeWidth="3">
-                                                                    <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                                                                </svg>
-                                                            )}
-                                                        </div>
-                                                    </div>
-                                                    <div className="mt-4 border-t border-slate-100 pt-3">
-                                                        <span className={`text-xs leading-relaxed ${isSelected ? 'font-medium text-blue-900' : 'text-slate-600'}`}>
-                                                            {plan.detail}
-                                                        </span>
-                                                    </div>
-                                                </button>
-                                            );
-                                        })}
-                                    </div>
-                                </fieldset>
-                            </div>
-                        </div>
-                        <div className="mb-5 w-full overflow-x-auto">
-                            <div className="mt-5 flex justify-center">
-                                <ReCAPTCHA
-                                    sitekey={import.meta.env.VITE_GOOGLE_RECAPTCHA_API}
-                                    onChange={handleCaptchaChange}
-                                />
-                            </div>
-                        </div>
-                        <button
-                            type="submit"
-                            className={`w-full max-w-sm rounded-xl px-4 py-3.5 text-sm font-bold text-white shadow-sm transition focus:outline-none focus:ring-4 focus:ring-blue-200 ${
-                                isFormValid ? 'bg-blue-600 hover:-translate-y-0.5 hover:bg-blue-700 hover:shadow-lg hover:shadow-blue-600/20' : 'cursor-not-allowed bg-slate-300'
-                            }`}
-                            disabled={!isFormValid}
-                            onClick={signupButtonAction}
-                        >
-                            회원가입
-                        </button>
-                    </form>
-                </section>
-
-                <div className="mt-6 text-center">
-                    <p className="mb-3 text-sm text-slate-500">이미 계정이 있으신가요?</p>
-                    <div className="flex flex-wrap items-center justify-center gap-2">
-                        <button
-                            type="button"
-                            onClick={() => window.location.href = '/login'}
-                            className="rounded-xl border border-slate-200 bg-white/80 px-5 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700 focus:outline-none focus:ring-4 focus:ring-blue-100"
-                        >
-                            로그인
-                        </button>
-                        <Link
-                            to="/home"
-                            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white/80 px-4 py-2.5 text-sm font-semibold text-slate-500 shadow-sm transition hover:border-blue-200 hover:bg-blue-50 hover:text-slate-800 focus:outline-none focus:ring-4 focus:ring-blue-100"
-                        >
-                            돌아가기
-                        </Link>
-                    </div>
+            <main className="flex w-[480px] flex-col gap-6 rounded-2xl border border-slate-200 bg-white p-10 shadow-card-md">
+                <div className="flex flex-col gap-2">
+                    <h1 className="text-h2 text-slate-900">회원가입</h1>
+                    <p className="text-body-md text-slate-600">휴대폰 번호로 간편하게 가입하세요.</p>
                 </div>
+
+                <form className="flex flex-col gap-6" noValidate>
+                    <fieldset className="flex flex-col gap-2">
+                        <legend className="pb-2 text-label text-slate-800">계정 유형</legend>
+                        <div className="grid grid-cols-2 gap-2">
+                            {ACCOUNT_TYPES.map(({ value, label }) => {
+                                const isSelected = accountType === value;
+                                return (
+                                    <button
+                                        key={value}
+                                        type="button"
+                                        aria-pressed={isSelected}
+                                        onClick={() => setAccountType(value)}
+                                        className={`h-12 cursor-pointer rounded-lg border text-label transition-colors ${
+                                            isSelected
+                                                ? 'border-brand-700 bg-sky-50 text-brand-700'
+                                                : 'border-slate-300 bg-white text-slate-600 hover:bg-sky-50'
+                                        }`}
+                                    >
+                                        {label}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </fieldset>
+
+                    <Field id="signup-name" label="이름">
+                        <input
+                            id="signup-name"
+                            type="text"
+                            autoComplete="name"
+                            maxLength={50}
+                            placeholder="이름을 입력하세요"
+                            value={name}
+                            onChange={(e) => setName(e.target.value)}
+                            className={inputClass}
+                        />
+                    </Field>
+
+                    <Field id="signup-phone" label="전화번호" error={errors.phoneNumber}>
+                        <input
+                            id="signup-phone"
+                            type="tel"
+                            inputMode="numeric"
+                            autoComplete="tel"
+                            placeholder="010-0000-0000"
+                            value={phoneNumber}
+                            onChange={(e) => setPhoneNumber(e.target.value)}
+                            aria-invalid={Boolean(errors.phoneNumber)}
+                            aria-describedby="signup-phone-message"
+                            className={inputClass}
+                        />
+                    </Field>
+
+                    <Field
+                        id="signup-password"
+                        label="비밀번호"
+                        error={errors.password}
+                        hint="5자 이상, 특수문자를 1개 이상 포함해 주세요."
+                    >
+                        <input
+                            id="signup-password"
+                            type={showPassword ? 'text' : 'password'}
+                            autoComplete="new-password"
+                            placeholder="비밀번호를 입력하세요"
+                            onChange={(e) => setPassword(e.target.value)}
+                            aria-invalid={Boolean(errors.password)}
+                            aria-describedby="signup-password-message"
+                            className={inputClass}
+                        />
+                        <PasswordToggle visible={showPassword} onToggle={() => setShowPassword((prev) => !prev)} />
+                    </Field>
+
+                    <Field id="signup-password-check" label="비밀번호 확인" error={errors.passwordCheck}>
+                        <input
+                            id="signup-password-check"
+                            type={showPasswordCheck ? 'text' : 'password'}
+                            autoComplete="new-password"
+                            placeholder="비밀번호를 한 번 더 입력하세요"
+                            onChange={(e) => setPasswordCheck(e.target.value)}
+                            aria-invalid={Boolean(errors.passwordCheck)}
+                            aria-describedby="signup-password-check-message"
+                            className={inputClass}
+                        />
+                        <PasswordToggle visible={showPasswordCheck} onToggle={() => setShowPasswordCheck((prev) => !prev)} />
+                    </Field>
+
+                    {accountType === 'leader' && (
+                        <fieldset className="flex flex-col gap-2">
+                            <legend className="pb-2 text-label text-slate-800">조합 플랜</legend>
+                            <div className="flex flex-col gap-2">
+                                {PLANS.map((plan) => {
+                                    const isSelected = planCode === plan.code;
+                                    return (
+                                        <button
+                                            key={plan.code}
+                                            type="button"
+                                            aria-pressed={isSelected}
+                                            onClick={() => setPlanCode(plan.code)}
+                                            className={`flex h-14 cursor-pointer items-center justify-between rounded-lg border px-4 text-left transition-colors ${
+                                                isSelected
+                                                    ? 'border-brand-700 bg-sky-50'
+                                                    : 'border-slate-300 bg-white hover:bg-sky-50'
+                                            }`}
+                                        >
+                                            <span className={`text-label ${isSelected ? 'text-brand-700' : 'text-slate-800'}`}>{plan.code}</span>
+                                            <span className={`text-caption ${isSelected ? 'text-brand-700' : 'text-slate-600'}`}>{plan.detail}</span>
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                            <p className="text-caption text-slate-500">가입 후 로그인하면 선택한 플랜 결제 화면으로 이동합니다.</p>
+                        </fieldset>
+                    )}
+
+                    <div className="flex justify-center">
+                        <ReCAPTCHA
+                            sitekey={import.meta.env.VITE_GOOGLE_RECAPTCHA_API}
+                            onChange={handleCaptchaChange}
+                        />
+                    </div>
+
+                    <button
+                        type="submit"
+                        disabled={!isFormValid}
+                        onClick={signupButtonAction}
+                        className="h-14 w-full cursor-pointer rounded-lg bg-brand-700 text-label text-white transition-colors enabled:hover:bg-brand-800 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400"
+                    >
+                        {isSubmitting ? '가입 중...' : '회원가입'}
+                    </button>
+                </form>
+
+                <div className="flex items-center gap-4">
+                    <span className="h-px flex-1 bg-slate-400" />
+                    <span className="text-caption text-slate-400">이미 계정이 있으신가요?</span>
+                    <span className="h-px flex-1 bg-slate-400" />
+                </div>
+
+                <Link
+                    to="/login"
+                    className="flex h-14 w-full items-center justify-center rounded-lg border border-slate-300 bg-white text-label text-brand-700 transition-colors hover:bg-sky-50"
+                >
+                    로그인
+                </Link>
             </main>
+
+            <footer className="pt-8">
+                <p className="font-roboto-mono text-caption text-slate-400">© HowMuchGEO. All rights reserved.</p>
+            </footer>
         </div>
     );
 }

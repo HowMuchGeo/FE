@@ -1,47 +1,71 @@
 import { useState } from 'react';
-import { userSignup } from '../api/user_api'
 import { useNavigate } from 'react-router-dom';
+import { isAxiosError } from 'axios';
+import { userSignup, type SignupRequest } from '../api/user_api';
 import type { PaymentRequest } from '../api/payment_api';
+import { formatPhoneNumber, isValidPhoneNumber, toPhoneDigits } from '../utils/phone';
+import { isValidPassword, PASSWORD_RULE_TEXT } from '../utils/password';
+
+export type AccountType = 'personal' | 'leader';
+export type PlanCode = 'Standard' | 'Pro' | 'Premium';
+
 
 export const useSignupPage = () => {
 
     const [isVerified, setIsVerified] = useState<boolean>(false);
-    const [email, setEmail] = useState<string>('');
-    const [userName, setUserName] = useState<string>('');
+    const [name, setName] = useState<string>('');
+    const [phoneNumber, setPhoneNumberState] = useState<string>('');
     const [password, setPassword] = useState<string>('');
     const [passwordCheck, setPasswordCheck] = useState<string>('');
-    const [accountType, setAccountType] = useState<'personal' | 'leader'>('personal');
-    const [planCode, setPlanCode] = useState<'Standard' | 'Pro' | 'Premium'>('Standard');
-    const [signupAttempted, setSignupAttempted] = useState<boolean>(false);
-    
-    const isPasswordValid = password.trim() !== '' && passwordCheck.trim() !== '' && passwordCheck === password;
-    const isFormValid = isVerified && email.trim() !== '' && userName.trim() !== '' && isPasswordValid;
+    const [accountType, setAccountType] = useState<AccountType>('personal');
+    const [planCode, setPlanCode] = useState<PlanCode>('Standard');
+    const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+    const [phoneConflict, setPhoneConflict] = useState<boolean>(false);
+
+    //입력값마다 오류 메시지 (빈 값일 때는 아직 표시하지 않는다)
+    const errors = {
+        phoneNumber: phoneConflict
+            ? '이미 가입된 휴대폰 번호입니다.'
+            : phoneNumber !== '' && !isValidPhoneNumber(phoneNumber) ? '올바른 휴대폰 번호를 입력해 주세요.' : null,
+        password: password !== '' && !isValidPassword(password) ? PASSWORD_RULE_TEXT : null,
+        passwordCheck: passwordCheck !== '' && passwordCheck !== password ? '비밀번호가 일치하지 않습니다.' : null,
+    };
+
+    const isFormValid =
+        isVerified &&
+        name.trim() !== '' &&
+        isValidPhoneNumber(phoneNumber) &&
+        !phoneConflict &&
+        isValidPassword(password) &&
+        passwordCheck === password &&
+        !isSubmitting;
 
     const navigate = useNavigate();
-    
-    //ReCaptcha Handler
+
+    //입력 중 자동으로 010-1234-5678 형태로 맞춘다
+    const setPhoneNumber = (value: string) => {
+        setPhoneConflict(false);
+        setPhoneNumberState(formatPhoneNumber(value));
+    };
+
+    //ReCaptcha Handler (만료되면 다시 비활성화)
     const handleCaptchaChange = (token: string | null) => {
-        if (token) {
-            setIsVerified(true);
-        }
+        setIsVerified(Boolean(token));
     };
 
     const signupButtonAction = async (e: React.FormEvent<HTMLButtonElement>) => {
+        e.preventDefault();
+        if (!isFormValid) return;
+
+        const userData: SignupRequest = {
+            name: name.trim(),
+            phone_number: toPhoneDigits(phoneNumber),
+            password: password,
+        };
+
+        setIsSubmitting(true);
         try {
-
-            setSignupAttempted(true);
-
-            e.preventDefault();
-
-            const userData = {
-                email: email,
-                user_name: userName,
-                password: password,
-                account_type: accountType,
-                ...(accountType === 'leader' ? { plan_code: planCode } : {}),
-            }
-
-            const response = await userSignup(userData);
+            await userSignup(userData);
 
             alert("회원가입에 성공했습니다. 다시 로그인해주세요.");
             if (accountType === 'leader') {
@@ -56,21 +80,23 @@ export const useSignupPage = () => {
             } else {
                 navigate('/login');
             }
-
-        } catch(err : any) {
-            if(err && err.response.status === 409) {
-                alert("이미 존재하는 이메일 혹은 아이디입니다.");
+        } catch (err: unknown) {
+            if (isAxiosError(err) && err.response?.status === 409) {
+                setPhoneConflict(true);
                 return;
-            } else {
-                alert("회원가입 과정에서 오류가 발생했습니다. 다시 시도해주세요.");
             }
+            alert("회원가입 과정에서 오류가 발생했습니다. 다시 시도해주세요.");
+        } finally {
+            setIsSubmitting(false);
         }
-    }
-    
+    };
+
     return {
         handleCaptchaChange,
-        setEmail,
-        setUserName,
+        name,
+        setName,
+        phoneNumber,
+        setPhoneNumber,
         setPassword,
         setPasswordCheck,
         accountType,
@@ -79,7 +105,7 @@ export const useSignupPage = () => {
         setPlanCode,
         signupButtonAction,
         isFormValid,
-        isPasswordValid,
-        signupAttempted
+        isSubmitting,
+        errors,
     };
-}
+};

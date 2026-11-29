@@ -1,7 +1,6 @@
 /// <reference types="vite/client" />
 
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
 import type { PaymentRequest } from '../api/payment_api';
 import {
     approveOrganizationMember,
@@ -14,7 +13,7 @@ import {
     type OrganizationOverview,
 } from '../api/organization_api';
 
-//NewsPanel Hook
+//조합 관리 페이지 Hook
 export const useOrganizationPage= () => {
 
     const [overview, setOverview] = useState<OrganizationOverview | null>(null);
@@ -68,9 +67,15 @@ export const useOrganizationPage= () => {
     const updateMember = async (member: OrganizationMember, action: 'approve' | 'remove') => {
         setIsSaving(true);
         setErrorMessage('');
+        setNotice('');
         try {
             if (action === 'approve') await approveOrganizationMember(member.user_id);
             else await removeOrganizationMember(member.user_id);
+            setNotice(
+                action === 'approve' ? `${member.name}님의 가입을 승인했습니다.`
+                : member.status === 'pending' ? `${member.name}님의 가입 신청을 거절했습니다.`
+                : `${member.name}님을 조합에서 제외했습니다.`
+            );
             await loadPage();
         } catch (error) {
             console.error('[ Organization member update error ]', error);

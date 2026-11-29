@@ -6,7 +6,7 @@ import { ParcelInfo, parcelFromFeature } from '../utils/parcel';
 
 //카카오맵 Props
 interface KakaoMapProps {
-    onLoadCadastralData: () => Promise<any>;
+    onLoadCadastralData: (geomFilter: string) => Promise<any>;
     //★ 부모에게 선택된 PNU와 그 필지의 면적·공시지가를 알려주는 콜백
     onSelectionChange?: (pnus: string[], parcels: ParcelInfo[]) => void;
     onRegionNameChange?: (regionName: string) => void;
@@ -14,6 +14,8 @@ interface KakaoMapProps {
     selectedParcels?: ParcelInfo[];
     requestedMapView?: { latitude: number; longitude: number; level: number } | null;
     onMapViewChange?: (mapView: { latitude: number; longitude: number; level: number }) => void;
+    //지도 위 행정동 이름 표시 (분석 페이지는 자체 정보 카드에 표시하므로 끈다)
+    showRegionName?: boolean;
 }
 
 //카카오맵 컴포넌트
@@ -25,6 +27,7 @@ const KakaoMap: React.FC<KakaoMapProps> = ({
     selectedParcels = [],
     requestedMapView,
     onMapViewChange,
+    showRegionName = true,
 }) => {
     //지도 및 필지 관리 훅
     const { mapRef, map, selectedPnus, setSelectedPnus, regionName, featuresMapRef } = useKakaoMap(onLoadCadastralData);
@@ -95,10 +98,10 @@ const KakaoMap: React.FC<KakaoMapProps> = ({
     }, [selectedPnus, featuresMapRef]);
 
     return (
-        <div className="w-full h-screen relative">
+        <div className="relative h-full w-full">
             {/* 지도 DOM 컨테이너 */}
             <div ref={mapRef} className="w-full h-full" />
-            {regionName && (
+            {showRegionName && regionName && (
                 <div className="absolute right-6 top-20 z-10 rounded-lg border border-slate-200 bg-white/95 px-4 py-2 text-sm font-semibold text-slate-800 shadow-md backdrop-blur-sm">
                     {regionName}
                 </div>

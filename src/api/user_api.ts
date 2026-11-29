@@ -12,18 +12,23 @@ export interface DailyCredits {
 
 //사용자 회원가입 요청 스키마
 export interface SignupRequest {
-    email: string;
-    user_name: string;
+    name: string;
+    phone_number: string;
     password: string;
-    account_type: 'personal' | 'leader';
-    plan_code?: 'Standard' | 'Pro' | 'Premium';
 }
 
 //사용자 로그인 요청 스키마
 export interface LoginRequest {
-    email: string;
-    user_name: string;
+    phone_number: string;
     password: string;
+}
+
+//사용자 정보 응답 스키마
+export interface UserInfo {
+    user_id: number;
+    name: string;
+    phone_number: string;
+    role: 'personal' | 'leader' | 'member';
 }
 
 //사용자 회원가입 API HTTP Handler
@@ -45,7 +50,7 @@ export async function userLogout(): Promise<any> {
 }
 
 //사용자 정보 조회 API HTTP Handler
-export async function userInfo(): Promise<any> {
+export async function userInfo(): Promise<UserInfo> {
     const response = await api.get('/api/v1/user/info');
     return response.data;
 }
@@ -56,4 +61,16 @@ export async function userCredits(): Promise<DailyCredits> {
     return response.data;
 }
 
-//사용자 일일 크레딧 초기화 API HTTP Handler
+//이름 변경 API HTTP Handler
+export async function updateUserProfile(name: string): Promise<{ user_id: number; name: string; phone_number: string }> {
+    const response = await api.patch('/api/v1/user/profile', { name });
+    return response.data;
+}
+
+//비밀번호 변경 API HTTP Handler
+export async function changeUserPassword(currentPassword: string, newPassword: string): Promise<void> {
+    await api.patch('/api/v1/user/password', {
+        current_password: currentPassword,
+        new_password: newPassword,
+    });
+}
