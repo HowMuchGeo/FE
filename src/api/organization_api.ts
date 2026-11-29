@@ -22,8 +22,8 @@ export interface OrganizationOverview {
 //조직 맴버 인터페이스
 export interface OrganizationMember {
     user_id: number;
-    user_name: string;
-    email: string;
+    name: string;
+    phone_number: string;
     status: 'pending' | 'active';
     applied_at: string;
 }
