@@ -10,11 +10,13 @@ export interface ApartmentComplex {
     relation: 'self' | 'adjacent' | 'across_road';
     household_count: number | null;
     approval_year: number | null;   //사용승인 연도
+    confirmed?: boolean;            //false : 건축물대장에서 아파트로 확인하지 못해 주소의 필지를 그대로 받은 것 (self 만)
     parcels: ParcelInfo[];          //단지 필지 (계산 화면으로 그대로 넘긴다)
 }
 
 export interface AdjacentApartmentsResponse {
     apartments: ApartmentComplex[];
+    unchecked_count?: number;       //건축물대장 조회에 실패해 확인하지 못한 후보 필지 수
 }
 
 //사용자 주소 기준 재건축 대상 아파트 목록 API HTTP Handler
