@@ -60,7 +60,7 @@ export default function AnalysisTypeSelect({ onStart, errorMessage }: AnalysisTy
         <section className="flex flex-col gap-5 px-8">
             <div className="flex flex-col gap-1.5">
                 <h2 className="text-h4 text-slate-900">어떤 사업을 분석하시겠어요?</h2>
-                <p className="text-body-md text-slate-600">지도에서 필지를 선택한 뒤 사업 유형을 고르고 분석을 시작하세요. 계산은 필지 판정 결과 기준으로 진행됩니다.</p>
+                <p className="text-body-md text-slate-600">주소를 입력한 뒤 사업 유형을 고르고 분석을 시작하세요. 계산은 필지 판정 결과 기준으로 진행됩니다.</p>
                 {errorMessage && <p role="alert" className="text-body-md text-error">{errorMessage}</p>}
             </div>
 
