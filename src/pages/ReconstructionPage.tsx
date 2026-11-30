@@ -68,6 +68,8 @@ export default function ReconstructionPage() {
     const [status, setStatus] = useState<LoadStatus>('idle');
     const [apartments, setApartments] = useState<ApartmentComplex[]>([]);
     const [checkedIds, setCheckedIds] = useState<string[]>([]);
+    const [uncheckedCount, setUncheckedCount] = useState(0);
+    const [startError, setStartError] = useState<string | null>(null);
     const [confirmOpen, setConfirmOpen] = useState(false);
     const [modalOpen, setModalOpen] = useState(false);
     const [reloadKey, setReloadKey] = useState(0);
@@ -82,6 +84,7 @@ export default function ReconstructionPage() {
                 if (cancelled) return;
                 setApartments(Array.isArray(data?.apartments) ? data.apartments : []);
                 setCheckedIds([]);
+                setUncheckedCount(Number(data?.unchecked_count) || 0);
                 setStatus('ready');
             })
             .catch(() => {
@@ -177,6 +180,18 @@ export default function ReconstructionPage() {
                         </p>
                     )}
 
+                    {status === 'ready' && own && own.confirmed === false && (
+                        <p role="status" className="rounded-lg bg-slate-50 px-5 py-3 text-body-md text-slate-600">
+                            입력한 주소를 건축물대장에서 아파트 단지로 확인하지 못했습니다. 주소의 필지 그대로 분담금을 계산할 수 있습니다.
+                        </p>
+                    )}
+
+                    {status === 'ready' && own && uncheckedCount > 0 && (
+                        <p role="status" className="rounded-lg bg-slate-50 px-5 py-3 text-body-md text-slate-600">
+                            주변 필지 {uncheckedCount}곳은 건축물대장 조회에 실패해 확인하지 못했습니다. 인접 아파트가 더 있을 수 있습니다.
+                        </p>
+                    )}
+
                     {status === 'ready' && own && (
                         <>
                             <div className="flex flex-col gap-2">
@@ -213,18 +228,29 @@ export default function ReconstructionPage() {
                                     {totalHouseholds > 0 && <span className="ml-2 text-body-md text-slate-600">총 {totalHouseholds.toLocaleString('ko-KR')}세대</span>}
                                 </span>
                             ) : (
-                                <span className="text-body-md text-slate-500">아직 선택한 아파트가 없습니다.</span>
+                                <span className="text-body-md text-slate-500">
+                                    {status === 'loading' || status === 'idle' ? '아파트 단지를 찾고 있어요...' : '입력한 주소에서 계산할 필지를 찾지 못했습니다.'}
+                                </span>
                             )}
                         </div>
                         <button
                             type="button"
-                            disabled={!own || selectedPnus.length === 0}
-                            onClick={() => setConfirmOpen(true)}
+                            disabled={status === 'loading' || status === 'idle'}
+                            onClick={() => {
+                                //인접 아파트를 고르지 않아도 주소의 단지만으로 계산한다. 계산할 필지가 없을 때만 막는다
+                                if (selectedPnus.length === 0) {
+                                    setStartError('입력한 주소에서 계산할 필지를 찾지 못했습니다. 주소를 다시 입력해 주세요.');
+                                    return;
+                                }
+                                setStartError(null);
+                                setConfirmOpen(true);
+                            }}
                             className="h-11 shrink-0 cursor-pointer rounded-lg bg-brand-700 px-6 text-label text-white transition-colors enabled:hover:bg-brand-800 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400"
                         >
                             범위 선택 완료
                         </button>
                     </div>
+                    {startError && <p role="alert" className="text-body-md text-error">{startError}</p>}
                 </section>
             </main>
 
