@@ -120,7 +120,12 @@ const errorMessage = (err: unknown, fallback: string) => {
 
 //분담금 계산 화면 Hook
 //  ① 「분담금 계산」 → 필지 · 용도지역이 바뀌었으면 /zone (크레딧 1회) → /contribution
-//  ② 이후 설정을 바꾸고 다시 누르면 /contribution 만 부른다 (크레딧 추가 차감 없음)
+//  ② 첫 계산 뒤에는 기본 · 상세 설정을 바꾸면 버튼 없이 바로 /contribution 을 다시 부른다 (크레딧 추가 차감 없음)
+//     주거지역 용도만은 /zone 을 다시 받아야 해서(크레딧 1회) 「분담금 계산」 을 눌러야 반영된다
+
+//설정을 바꾼 뒤 자동으로 다시 계산하기까지 기다리는 시간 (ms). 슬라이더를 끄는 동안에는 부르지 않는다
+const AUTO_APPLY_DELAY_MS = 350;
+
 export function useContributionCalculator({ pnus, parcels, mapView, chosenType }: CalculatorInput) {
     const [selectedZoning, setSelectedZoning] = useState('');
     const [zoningOptions, setZoningOptions] = useState<string[]>(DEFAULT_ZONING_OPTIONS);
@@ -147,6 +152,10 @@ export function useContributionCalculator({ pnus, parcels, mapView, chosenType }
     const [result, setResult] = useState<ContributionResult | null>(null);
     const [dirty, setDirty] = useState(false);
     const [loading, setLoading] = useState(false);
+    //설정 변경을 자동으로 반영하는 중 (전체 화면을 가리지 않는다)
+    const [autoUpdating, setAutoUpdating] = useState(false);
+    //가장 마지막에 보낸 계산만 화면에 반영한다 (늦게 도착한 예전 응답이 덮어쓰지 않게)
+    const contributionSeqRef = useRef(0);
     const [error, setError] = useState<string | null>(null);
     const [credits, setCredits] = useState<{ remaining: number; unlimited: boolean } | null>(null);
 
@@ -197,7 +206,12 @@ export function useContributionCalculator({ pnus, parcels, mapView, chosenType }
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [projectType]);
 
-    const markDirty = () => setDirty(true);
+    //설정이 바뀔 때마다 올린다. 자동 계산이 도는 사이에 또 바뀌었는지 알아보는 데 쓴다
+    const changeSeqRef = useRef(0);
+    const markDirty = () => {
+        changeSeqRef.current += 1;
+        setDirty(true);
+    };
 
     //슬라이더 값 변경
     const setSliderValue = useCallback((key: string, value: SliderValue) => {
@@ -367,9 +381,12 @@ export function useContributionCalculator({ pnus, parcels, mapView, chosenType }
             return getContributionInfo(payload as never);
         };
 
+        const seq = ++contributionSeqRef.current;
+        const stale = () => seq !== contributionSeqRef.current;
         const memberConfig = currentSliders.member_count;
         const memberCount = Number(memberConfig?.value ?? 2);
         let data = await send(memberCount);
+        if (stale()) return data;
 
         //조합원 수 범위 반영 : 범위 밖이거나 사용자가 손대지 않았으면 상한(전원 참여)으로 다시 계산
         const range: MemberCountRange | undefined = data?.member_count_range;
@@ -380,6 +397,7 @@ export function useContributionCalculator({ pnus, parcels, mapView, chosenType }
             if (wanted !== memberCount) {
                 finalCount = wanted;
                 data = await send(wanted);
+                if (stale()) return data;
             }
             setSliders((prev) => ({
                 ...prev,
@@ -419,6 +437,31 @@ export function useContributionCalculator({ pnus, parcels, mapView, chosenType }
             setLoading(false);
         }
     }, [validation, needsZone, runZone, runContribution, zone, sliders]);
+
+    //설정 즉시 반영 : 첫 계산을 마친 뒤 기본 · 상세 설정이 바뀌면 잠깐 기다렸다가 /contribution 만 다시 부른다
+    //  용도지역이 바뀐 경우(needsZone)와 입력이 잘못된 경우(validation)는 자동으로 계산하지 않는다
+    useEffect(() => {
+        if (!dirty || !zone || needsZone || validation || loading) return;
+        const timer = setTimeout(async () => {
+            setAutoUpdating(true);
+            setError(null);
+            const change = changeSeqRef.current;
+            const seq = contributionSeqRef.current + 1;
+            try {
+                await runContribution(zone, sliders);
+                //계산하는 사이에 설정이 또 바뀌었으면 「바뀜」 표시를 남겨 다음 자동 계산이 이어지게 한다
+                if (change === changeSeqRef.current) setDirty(false);
+            } catch (err) {
+                if (change === changeSeqRef.current) {
+                    setError(errorMessage(err, '분담금 계산 중 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.'));
+                    setDirty(false);
+                }
+            } finally {
+                if (seq === contributionSeqRef.current) setAutoUpdating(false);
+            }
+        }, AUTO_APPLY_DELAY_MS);
+        return () => clearTimeout(timer);
+    }, [dirty, zone, needsZone, validation, loading, sliders, runContribution]);
 
     //필지가 바뀌면 이전 결과는 무효
     useEffect(() => {
@@ -523,6 +566,7 @@ export function useContributionCalculator({ pnus, parcels, mapView, chosenType }
         result,
         dirty,
         loading,
+        autoUpdating,
         error,
         validation,
         credits,

@@ -103,8 +103,10 @@ export default function ContributionModal({ calculator: c, parcelCount, address,
         ? '계산 중...'
         : !result
             ? '필지 조회 전 · 0으로 표시'
-            : c.dirty
-                ? '설정이 바뀌었습니다 · 다시 계산하세요'
+            : c.needsZone
+                ? '용도지역이 바뀌었습니다 · 분담금 계산을 눌러 주세요'
+                : c.autoUpdating || (c.dirty && !c.validation)
+                    ? '설정 반영 중...'
                 : `필지 ${parcelCount}개 · ${c.selectedZoning}`;
 
     //── 용적률 (노드 + 직접 입력) ──
@@ -675,12 +677,12 @@ export default function ContributionModal({ calculator: c, parcelCount, address,
                     ))}
                     <div className="spacer" />
 
-                    <button type="button" className={`calc${c.dirty && result ? ' dirty' : ''}`} disabled={calcDisabled} onClick={() => void c.calculate()}>
+                    <button type="button" className={`calc${c.needsZone && result ? ' dirty' : ''}`} disabled={calcDisabled} onClick={() => void c.calculate()}>
                         {c.loading ? '계산 중...' : '분담금 계산'}
                     </button>
                     <div className={`note${c.validation ? ' warn' : ''}`}>
                         {c.validation
-                            ?? (c.needsZone ? '첫 계산 · 용도지역 변경 시 크레딧 1회 차감' : '설정을 바꾼 뒤 다시 누르세요')}
+                            ?? (c.needsZone ? '첫 계산 · 용도지역 변경 시 크레딧 1회 차감' : '설정을 바꾸면 바로 반영됩니다')}
                     </div>
                     {creditText && <div className="credit">{creditText.includes('무제한') ? <b>{creditText}</b> : <>남은 크레딧 <b>{c.credits?.remaining}회</b></>}</div>}
 
