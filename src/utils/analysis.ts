@@ -30,6 +30,31 @@ export function buildAnalysisUrl(type: ProjectType, location: SelectedLocation):
     return `/analysis?${params.toString()}`;
 }
 
+//사업 유형 페이지 주소 (재개발 · 재건축). 홈에서 입력한 주소를 query string 에 담아 새로고침해도 유지한다
+export const PROJECT_PAGE_PATHS: Record<ProjectType, string> = {
+    redevelopment: '/redevelopment',
+    reconstruction: '/reconstruction',
+};
+
+export function buildProjectPageUrl(type: ProjectType, location: SelectedLocation): string {
+    const params = new URLSearchParams({
+        lat: location.latitude.toFixed(7),
+        lng: location.longitude.toFixed(7),
+        address: location.address,
+    });
+    if (location.buildingName) params.set('building', location.buildingName);
+    return `${PROJECT_PAGE_PATHS[type]}?${params.toString()}`;
+}
+
+//사업 유형 페이지 주소에서 위치 꺼내기 (값이 없거나 잘못되면 null)
+export function parseLocationParams(params: URLSearchParams): SelectedLocation | null {
+    const latitude = Number(params.get('lat'));
+    const longitude = Number(params.get('lng'));
+    const address = params.get('address');
+    if (!address || !Number.isFinite(latitude) || !Number.isFinite(longitude) || latitude === 0 || longitude === 0) return null;
+    return { latitude, longitude, address, buildingName: params.get('building'), source: 'address' };
+}
+
 //저장된 분석 열기 주소
 export const buildSavedAnalysisUrl = (analysisId: number) => `/home?saved=${analysisId}`;
 
