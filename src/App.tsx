@@ -12,10 +12,19 @@ import SettingsPage from './pages/SettingsPage';
 import ProfilePage from './pages/ProfilePage';
 import NotificationsPage from './pages/NotificationsPage';
 import ProtectedRoute from './components/ProtectedRoute';
+import MaintenancePage from './pages/MaintenancePage';
+
+// 서비스 중단 모드 : true 면 모든 주소에서 안내 페이지만 보여준다.
+// 복구할 때는 false 로 바꾸면 기존 라우트가 그대로 살아난다.
+const MAINTENANCE_MODE = true;
 
 const protect = (page: ReactNode) => <ProtectedRoute>{page}</ProtectedRoute>;
 
 function App() {
+  if (MAINTENANCE_MODE) {
+    return <MaintenancePage />;
+  }
+
   return (
     <BrowserRouter>
       <Routes>
